@@ -3,7 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 
-const { connectDB } = require("./config/db");
+const db = require("./config/db");
 const studentRoutes = require("./routes/studentRoutes");
 
 const app = express();
@@ -44,15 +44,49 @@ app.use((req, res) => {
 
 // Start server after database connection
 const startServer = async () => {
-  try {
-    await connectDB();
+  let connection;
 
+  try {
+    // Test database connection
+    connection = await db.getConnection();
+
+    console.log("MySQL database connected successfully!");
+
+    // Check connected database
+    const [databaseResult] = await connection.query(
+      "SELECT DATABASE() AS databaseName"
+    );
+
+    console.log(
+      "Connected database:",
+      databaseResult[0].databaseName
+    );
+
+    // Check available tables
+    const [tables] = await connection.query("SHOW TABLES");
+
+    console.log(
+      "Available tables:",
+      tables.map((table) => Object.values(table)[0])
+    );
+
+    // Release connection back to pool
+    connection.release();
+    connection = null;
+
+    // Start Express server
     app.listen(PORT, () => {
       console.log(`Server running on http://localhost:${PORT}`);
       console.log(`Student API: http://localhost:${PORT}/api/students`);
     });
+
   } catch (error) {
     console.error("Unable to start server:", error.message);
+
+    if (connection) {
+      connection.release();
+    }
+
     process.exit(1);
   }
 };

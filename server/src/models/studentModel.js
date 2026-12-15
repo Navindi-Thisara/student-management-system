@@ -1,6 +1,6 @@
-const { pool } = require("../config/db");
+const pool = require("../config/db");
 
-// Get all students
+// Get all students (with optional search)
 const getAllStudents = async (search = "") => {
   const sql = `
     SELECT * FROM students
@@ -47,8 +47,7 @@ const createStudent = async (student) => {
   } = student;
 
   const sql = `
-    INSERT INTO students
-    (
+    INSERT INTO students (
       student_id,
       full_name,
       email,
