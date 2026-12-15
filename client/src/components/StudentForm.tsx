@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
   X,
@@ -21,7 +20,7 @@ import {
 interface StudentFormProps {
   initialStudent?: Student | null;
   students: Student[];
-  onSubmit: (data: StudentFormData) => void;
+  onSubmit: (data: StudentFormData) => Promise<void>;
   onCancel: () => void;
 }
 
@@ -54,15 +53,16 @@ const StudentForm = ({
           course: initialStudent.course,
           address: initialStudent.address,
         }
-      : emptyForm
+      : { ...emptyForm }
   );
 
   const [errors, setErrors] = useState<FormErrors>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Close form using Escape key
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !isSubmitting) {
         onCancel();
       }
     };
@@ -74,7 +74,7 @@ const StudentForm = ({
       window.removeEventListener("keydown", handleEscape);
       document.body.style.overflow = "";
     };
-  }, [onCancel]);
+  }, [onCancel, isSubmitting]);
 
   // Handle normal input changes
   const handleChange = (
@@ -121,6 +121,7 @@ const StudentForm = ({
           count++;
           return digit;
         }
+
         return "";
       });
     }
@@ -137,10 +138,12 @@ const StudentForm = ({
   };
 
   // Validate and submit form
-  const handleSubmit = (
+  const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault();
+
+    if (isSubmitting) return;
 
     const validationErrors = validateStudent(formData);
 
@@ -176,21 +179,33 @@ const StudentForm = ({
       return;
     }
 
-    onSubmit({
+    const cleanedData: StudentFormData = {
       ...formData,
       studentId: formData.studentId.trim(),
       fullName: formData.fullName.trim().replace(/\s+/g, " "),
       email: formData.email.trim().toLowerCase(),
       phone: formData.phone.trim(),
       address: formData.address.trim(),
-    });
+    };
+
+    try {
+      setIsSubmitting(true);
+      await onSubmit(cleanedData);
+    } catch (error) {
+      console.error("Student form submission failed:", error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div
       className="modal-overlay"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
+        if (
+          event.target === event.currentTarget &&
+          !isSubmitting
+        ) {
           onCancel();
         }
       }}
@@ -233,6 +248,7 @@ const StudentForm = ({
             type="button"
             className="close-button icon-button"
             onClick={onCancel}
+            disabled={isSubmitting}
             aria-label="Close form"
           >
             <X size={20} />
@@ -261,6 +277,7 @@ const StudentForm = ({
                 onChange={handleChange}
                 placeholder="e.g. STU001"
                 aria-invalid={!!errors.studentId}
+                disabled={isSubmitting}
               />
 
               {errors.studentId && (
@@ -284,6 +301,7 @@ const StudentForm = ({
                 onChange={handleChange}
                 placeholder="Enter student's full name"
                 aria-invalid={!!errors.fullName}
+                disabled={isSubmitting}
               />
 
               {errors.fullName && (
@@ -293,7 +311,7 @@ const StudentForm = ({
               )}
             </div>
 
-            {/* Email Address with Tooltip */}
+            {/* Email Address */}
             <div className="form-group">
               <label htmlFor="email">
                 <Mail size={13} />
@@ -322,6 +340,7 @@ const StudentForm = ({
                 onChange={handleChange}
                 placeholder="student@example.com"
                 aria-invalid={!!errors.email}
+                disabled={isSubmitting}
               />
 
               {errors.email && (
@@ -346,6 +365,7 @@ const StudentForm = ({
                 onChange={handlePhoneChange}
                 placeholder="+94 77 123 4567"
                 aria-invalid={!!errors.phone}
+                disabled={isSubmitting}
               />
 
               <small className="input-hint">
@@ -377,6 +397,7 @@ const StudentForm = ({
                 value={formData.gender}
                 onChange={handleChange}
                 aria-invalid={!!errors.gender}
+                disabled={isSubmitting}
               >
                 <option value="">Select gender</option>
                 <option value="Female">Female</option>
@@ -406,6 +427,7 @@ const StudentForm = ({
                 value={formData.dateOfBirth}
                 onChange={handleChange}
                 aria-invalid={!!errors.dateOfBirth}
+                disabled={isSubmitting}
               />
 
               {errors.dateOfBirth && (
@@ -436,6 +458,7 @@ const StudentForm = ({
                 value={formData.course}
                 onChange={handleChange}
                 aria-invalid={!!errors.course}
+                disabled={isSubmitting}
               >
                 <option value="">
                   Choose an academic programme
@@ -482,6 +505,7 @@ const StudentForm = ({
                 placeholder="Enter the student's residential address"
                 rows={3}
                 aria-invalid={!!errors.address}
+                disabled={isSubmitting}
               />
 
               {errors.address && (
@@ -498,6 +522,7 @@ const StudentForm = ({
               type="button"
               className="btn-secondary"
               onClick={onCancel}
+              disabled={isSubmitting}
             >
               Cancel
             </button>
@@ -505,12 +530,15 @@ const StudentForm = ({
             <button
               type="submit"
               className="btn-primary"
+              disabled={isSubmitting}
             >
               <UserPlus size={16} />
 
-              {initialStudent
-                ? "Save changes"
-                : "Register student"}
+              {isSubmitting
+                ? "Saving..."
+                : initialStudent
+                  ? "Save changes"
+                  : "Register student"}
             </button>
           </div>
         </form>

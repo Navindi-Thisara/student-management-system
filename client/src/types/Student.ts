@@ -1,5 +1,5 @@
 export interface Student {
-  id: string;
+  id: number;
   studentId: string;
   fullName: string;
   email: string;
